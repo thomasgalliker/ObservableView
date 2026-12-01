@@ -2,41 +2,28 @@
 <ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:i="clr-namespace:MauiSampleApp.Views.ItemTemplates"
-    xmlns:vm="clr-namespace:ObservableViewSample.ViewModel;assembly=ObservableViewSample"
+    xmlns:vm="clr-namespace:MauiSampleApp.ViewModels"
     x:Class="MauiSampleApp.Views.MainPage"
     Title="ObservableView Sample App"
     x:DataType="vm:MainViewModel">
-    <ContentPage.Resources>
-        <ResourceDictionary>
-            <DataTemplate x:Key="MallItemTemplate">
-                <i:MallItemTemplate />
-            </DataTemplate>
-        </ResourceDictionary>
-    </ContentPage.Resources>
-    <Grid RowSpacing="0">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <VerticalStackLayout
+        Padding="20"
+        Spacing="12">
+        <Button
+            Command="{Binding NavigateToMallsDemoPageCommand}"
+            Text="ObservableView with search and sorting" />
+        <Label Text="ObservableView.View in a CollectionView, searched and sorted client-side, with pull-to-refresh." />
 
-        <SearchBar
-            Grid.Row="0"
-            Placeholder="SearchText"
-            Text="{Binding MallsList.SearchText, Mode=TwoWay}" />
+        <Button
+            Margin="0,16,0,0"
+            Command="{Binding NavigateToMallsGroupingDemoPageCommand}"
+            Text="ObservableView with search, sorting and grouping" />
+        <Label Text="ObservableView.Groups in a grouped CollectionView, grouped by level, searched and sorted client-side." />
 
-        <ListView
-            Grid.Row="1"
-            CachingStrategy="RetainElement"
-            HasUnevenRows="true"
-            IsGroupingEnabled="False"
-            IsPullToRefreshEnabled="true"
-            IsRefreshing="{Binding IsRefreshing}"
-            ItemTemplate="{StaticResource MallItemTemplate}"
-            ItemsSource="{Binding MallsList.View}"
-            RefreshCommand="{Binding RefreshCommand}"
-            SeparatorColor="LightGray"
-            SeparatorVisibility="Default"
-            VerticalOptions="FillAndExpand" />
-    </Grid>
+        <Button
+            Margin="0,16,0,0"
+            Command="{Binding NavigateToMallsPagingDemoPageCommand}"
+            Text="ObservableView with search, sorting, grouping and paging" />
+        <Label Text="ObservableView.Groups on top of a Paging.MAUI InfiniteScrollCollection, searched and sorted server-side. Scroll down to load more pages; the list must not jump back to the top." />
+    </VerticalStackLayout>
 </ContentPage>

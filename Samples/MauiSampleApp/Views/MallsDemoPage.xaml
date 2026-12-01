@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:i="clr-namespace:MauiSampleApp.Views.ItemTemplates"
+    xmlns:vm="clr-namespace:ObservableViewSample.ViewModel;assembly=ObservableViewSample"
+    x:Class="MauiSampleApp.Views.MallsDemoPage"
+    Title="Search and sort"
+    x:DataType="vm:MallsViewModel">
+    <Grid RowDefinitions="Auto,*">
+        <Grid
+            Grid.Row="0"
+            ColumnDefinitions="*,Auto">
+            <SearchBar
+                Grid.Column="0"
+                Placeholder="Search title or level"
+                Text="{Binding MallsList.SearchText, Mode=TwoWay}" />
+            <Button
+                Grid.Column="1"
+                Margin="0,0,8,0"
+                Command="{Binding ToggleSortOrderCommand}"
+                Text="{Binding SortOrderText}" />
+        </Grid>
+
+        <RefreshView
+            Grid.Row="1"
+            Command="{Binding RefreshCommand}"
+            IsRefreshing="{Binding IsRefreshing}">
+            <CollectionView ItemsSource="{Binding MallsList.View}">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <i:MallItemTemplate />
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+    </Grid>
+</ContentPage>

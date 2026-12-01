@@ -1,4 +1,5 @@
 ﻿using MauiSampleApp.Views;
+using Superdev.Maui.Navigation;
 
 namespace MauiSampleApp
 {
@@ -7,9 +8,12 @@ namespace MauiSampleApp
         public App()
         {
             this.InitializeComponent();
+        }
 
-            var mainPage = IPlatformApplication.Current.Services.GetRequiredService<MainPage>();
-            this.MainPage = new NavigationPage(mainPage);
+        protected override Window CreateWindow(IActivationState? activationState)
+        {
+            var mainPage = IPageResolver.Current.ResolvePage(nameof(MainPage));
+            return new Window(new NavigationPage(mainPage));
         }
     }
 }

@@ -109,9 +109,10 @@
                     Header="Title"
                     SortMemberPath="Title" />
                 <DataGridTextColumn
-                    Binding="{Binding Subtitle}"
+                    Binding="{Binding Subtitle, Mode=OneWay}"
                     CanUserSort="True"
                     Header="Subtitle"
+                    IsReadOnly="True"
                     SortMemberPath="Subtitle" />
                 <DataGridTemplateColumn
                     CanUserSort="False"
