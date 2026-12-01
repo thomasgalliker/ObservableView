@@ -1,9 +1,6 @@
 3.2
-- View and Groups are stable collections. Changes of Source (and of items tracked via ItemPropertyChanged) are applied to them item by item (Insert/Move/Remove), so bound list controls such as CollectionView keep their scroll position, e.g. while infinite scrolling loads more pages.
-- Changing the search text, filter, sort order or grouping, or calling Refresh, recalculates View and Groups on their next read with a single Reset (none if nothing changed).
-- Reading View and Groups no longer creates new collections; apart from the recalculation after a settings change, it changes nothing.
-- The search expression is compiled once per search instead of on every read.
-- SearchText raises its delayed View/Groups change notifications on the synchronization context it was set on (e.g. the UI thread).
+- View and Groups stay the same collections and are updated item by item, so bound lists keep their scroll position.
+- Search, filter, sort and grouping changes recalculate them once; overall much faster with far fewer allocations.
 
 3.1
 - Add support for nullable reference types.
