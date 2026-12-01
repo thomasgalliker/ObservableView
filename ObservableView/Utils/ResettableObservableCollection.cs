@@ -8,9 +8,7 @@ namespace ObservableView.Utils
     {
         /// <summary>
         /// Replaces all items and raises one <see cref="NotifyCollectionChangedAction.Reset"/>.
-        /// Used to fill an empty collection: list controls (e.g. Android's RecyclerView) keep the first visible row
-        /// anchored when rows are inserted above it, so filling an empty list item by item below a visible
-        /// header or footer would leave the list scrolled down. A reset shows it from the top.
+        /// Used when the view or its groups are recalculated from scratch.
         /// </summary>
         internal void ResetTo(IReadOnlyList<T> items)
         {

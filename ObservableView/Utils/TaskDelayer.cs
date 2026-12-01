@@ -67,31 +67,22 @@ namespace ObservableView.Utils
         }
 
         /// <summary>
-        ///     Runs the given <paramref name="task" /> with a sliding <paramref name="delay" />.
-        ///     The <paramref name="task" /> starts on the caller's <see cref="SynchronizationContext" /> (e.g. the UI thread)
-        ///     if there is one, otherwise on the thread pool.
+        ///     Runs the given <paramref name="task" /> in a background thread with a sliding <paramref name="delay" />.
         /// </summary>
         /// <param name="delay">Sliding delay.</param>
         /// <param name="task">The task to be executed after delay.</param>
         public async Task RunWithDelay(TimeSpan delay, Func<Task> task)
         {
-            // Captured before the first await, i.e. still on the caller's thread.
-            var taskScheduler = SynchronizationContext.Current != null
-                ? TaskScheduler.FromCurrentSynchronizationContext()
-                : TaskScheduler.Default;
-
             try
             {
                 Interlocked.Exchange(ref this.throttleCts, new CancellationTokenSource()).Cancel();
 
                 Debug.WriteLine($"RunWithDelay {delay} starts now");
                 await Task.Delay(delay, this.throttleCts.Token)
-                    .ContinueWith(_ => task(),
+                    .ContinueWith(async ct => await task().ConfigureAwait(false),
                         CancellationToken.None,
                         TaskContinuationOptions.OnlyOnRanToCompletion,
-                        taskScheduler)
-                    .Unwrap()
-                    .ConfigureAwait(false);
+                        TaskScheduler.Default);
             }
             catch (TaskCanceledException)
             {

@@ -3,12 +3,12 @@ using CommunityToolkit.Mvvm.Input;
 using MauiSampleApp.Grouping;
 using ObservableView;
 using ObservableView.Sorting;
-using ObservableView.Utils;
 using ObservableViewSample.Model;
 using ObservableViewSample.Service;
 using Paging;
 using Paging.MAUI;
 using Superdev.Maui.Navigation;
+using Superdev.Maui.Utils;
 
 namespace MauiSampleApp.ViewModels
 {
@@ -69,6 +69,8 @@ namespace MauiSampleApp.ViewModels
                 if (this.SetProperty(ref this.searchText, value))
                 {
                     this.infiniteScrollCollection.PagingInfo.Search = value;
+
+                    // Superdev's TaskDelayer runs the reload on the UI thread, where the bound collections must change.
                     _ = this.searchTextThrottle.RunWithDelay(SearchInputDelay, () => this.infiniteScrollCollection.RefreshAsync());
                 }
             }

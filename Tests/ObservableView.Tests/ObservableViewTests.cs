@@ -991,6 +991,186 @@ namespace ObservableView.Tests
             observableCarsView.View.Should().Equal(CarPool.carVwPolo);
         }
 
+        [Fact]
+        public void Groups_WhenPageAppended_InsertsItemsWithoutReset()
+        {
+            // Arrange
+            var carsList = new RangeObservableCollection<Car>(new[] { CarPool.carAudiA1, CarPool.carBmwM1 });
+            var observableCarsView = new ObservableView<Car>(carsList) { GroupKey = c => c.Brand.ToString() };
+            observableCarsView.AddOrderSpecification(c => c.Brand, OrderDirection.Ascending);
+
+            var groups = observableCarsView.Groups;
+            var audiGroup = groups.First();
+            var collectionChangedActions = new List<NotifyCollectionChangedAction>();
+            ((INotifyCollectionChanged)groups).CollectionChanged += (_, e) => collectionChangedActions.Add(e.Action);
+            audiGroup.CollectionChanged += (_, e) => collectionChangedActions.Add(e.Action);
+            var page = new[] { CarPool.carAudiA4, CarPool.carVwPolo };
+
+            // Act
+            carsList.AddRange(page);
+
+            // Assert
+            groups.Select(g => g.Key).Should().Equal("A", "B", "V");
+            groups.First().Should().BeSameAs(audiGroup);
+            audiGroup.Should().Equal(CarPool.carAudiA1, CarPool.carAudiA4);
+            collectionChangedActions.Should().Equal(NotifyCollectionChangedAction.Add, NotifyCollectionChangedAction.Add);
+        }
+
+        [Fact]
+        public void View_WhenSourceReplaced_RaisesSingleReset()
+        {
+            // Arrange
+            var observableCarsView = new ObservableView<Car>(CarPool.GetDefaultCarsList());
+            var view = observableCarsView.View;
+            var collectionChangedActions = new List<NotifyCollectionChangedAction>();
+            view.CollectionChanged += (_, e) => collectionChangedActions.Add(e.Action);
+            var newCarsList = CarPool.GetAllCars();
+
+            // Act
+            observableCarsView.Source = newCarsList;
+
+            // Assert
+            observableCarsView.View.Should().BeSameAs(view);
+            view.Should().Equal(newCarsList);
+            collectionChangedActions.Should().Equal(NotifyCollectionChangedAction.Reset);
+        }
+
+        [Fact]
+        public void Groups_WhenGroupKeyChanged_RaisesSingleReset()
+        {
+            // Arrange
+            var observableCarsView = new ObservableView<Car>(CarPool.GetDefaultCarsList()) { GroupKey = c => c.Brand.ToString() };
+            var groups = observableCarsView.Groups;
+            var collectionChangedActions = new List<NotifyCollectionChangedAction>();
+            ((INotifyCollectionChanged)groups).CollectionChanged += (_, e) => collectionChangedActions.Add(e.Action);
+
+            // Act
+            observableCarsView.GroupKey = c => c.Model;
+
+            // Assert
+            observableCarsView.Groups.Select(g => g.Key).Should().Equal("A", "M", "P", "G");
+            collectionChangedActions.Should().Equal(NotifyCollectionChangedAction.Reset);
+        }
+
+        [Fact]
+        public void View_WhenRead_RaisesNoCollectionChanged()
+        {
+            // Arrange
+            var observableCarsView = new ObservableView<Car>(CarPool.GetDefaultCarsList()) { GroupKey = c => c.Brand.ToString() };
+            var view = observableCarsView.View;
+            var groups = observableCarsView.Groups;
+            var collectionChangedActions = new List<NotifyCollectionChangedAction>();
+            view.CollectionChanged += (_, e) => collectionChangedActions.Add(e.Action);
+            ((INotifyCollectionChanged)groups).CollectionChanged += (_, e) => collectionChangedActions.Add(e.Action);
+
+            // Act
+            _ = observableCarsView.View;
+            _ = observableCarsView.Groups;
+
+            // Assert
+            collectionChangedActions.Should().BeEmpty();
+        }
+
+        [Fact]
+        public void View_WhenRefreshedWithoutChanges_RaisesNoCollectionChanged()
+        {
+            // Arrange
+            var observableCarsView = new ObservableView<Car>(CarPool.GetDefaultCarsList()) { GroupKey = c => c.Brand.ToString() };
+            var view = observableCarsView.View;
+            var groups = observableCarsView.Groups;
+            var collectionChangedActions = new List<NotifyCollectionChangedAction>();
+            view.CollectionChanged += (_, e) => collectionChangedActions.Add(e.Action);
+            ((INotifyCollectionChanged)groups).CollectionChanged += (_, e) => collectionChangedActions.Add(e.Action);
+
+            // Act
+            observableCarsView.Refresh();
+
+            // Assert
+            observableCarsView.View.Should().BeSameAs(view);
+            observableCarsView.Groups.Should().BeSameAs(groups);
+            collectionChangedActions.Should().BeEmpty();
+        }
+
+        [Fact]
+        public void View_WhenTrackedItemChangesSortKey_RaisesSingleMove()
+        {
+            // Arrange
+            var audi = new CarViewModel(CarBrand.Audi, "A4");
+            var bmw = new CarViewModel(CarBrand.BMW, "M3");
+            var vw = new CarViewModel(CarBrand.VW, "Golf");
+            var observableCarsView = new ObservableView<CarViewModel>(new ObservableCollection<CarViewModel> { audi, bmw, vw });
+            observableCarsView.AddOrderSpecification(c => c.Brand, OrderDirection.Ascending);
+            observableCarsView.ItemPropertyChanged += (_, _) => { };
+
+            var view = observableCarsView.View;
+            var collectionChangedActions = new List<NotifyCollectionChangedAction>();
+            view.CollectionChanged += (_, e) => collectionChangedActions.Add(e.Action);
+
+            // Act
+            audi.Brand = CarBrand.VW;
+
+            // Assert
+            observableCarsView.View.Should().Equal(bmw, audi, vw);
+            collectionChangedActions.Should().Equal(NotifyCollectionChangedAction.Move);
+        }
+
+        [Fact]
+        public void View_WhenTrackedItemChangesUnrelatedProperty_RaisesNothing()
+        {
+            // Arrange
+            var audi = new CarViewModel(CarBrand.Audi, "A4");
+            var bmw = new CarViewModel(CarBrand.BMW, "M3");
+            var observableCarsView = new ObservableView<CarViewModel>(new ObservableCollection<CarViewModel> { audi, bmw })
+            {
+                GroupKey = c => c.Brand.ToString()
+            };
+            observableCarsView.AddOrderSpecification(c => c.Brand, OrderDirection.Ascending);
+            observableCarsView.ItemPropertyChanged += (_, _) => { };
+
+            var view = observableCarsView.View;
+            var groups = observableCarsView.Groups;
+            var collectionChangedActions = new List<NotifyCollectionChangedAction>();
+            view.CollectionChanged += (_, e) => collectionChangedActions.Add(e.Action);
+            ((INotifyCollectionChanged)groups).CollectionChanged += (_, e) => collectionChangedActions.Add(e.Action);
+            groups.First().CollectionChanged += (_, e) => collectionChangedActions.Add(e.Action);
+
+            // Act
+            audi.Model = "A6";
+
+            // Assert
+            observableCarsView.View.Should().Equal(audi, bmw);
+            collectionChangedActions.Should().BeEmpty();
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(4)]
+        [InlineData(5)]
+        [InlineData(6)]
+        [InlineData(7)]
+        [InlineData(8)]
+        public void ViewAndGroups_WhenChangedRandomly_MatchFullRecalculation(int seed)
+        {
+            // Arrange
+            var randomViewChanges = new RandomViewChanges(seed);
+            var mismatches = new List<string>();
+
+            // Act
+            for (var step = 0; step < 300 && mismatches.Count == 0; step++)
+            {
+                randomViewChanges.ApplyRandomChanges();
+                if (randomViewChanges.FindMismatch() is { } mismatch)
+                {
+                    mismatches.Add($"Step {step}: {mismatch}");
+                }
+            }
+
+            // Assert
+            mismatches.Should().BeEmpty();
+        }
+
         private sealed record CarRecord(string Model);
 
         /// <summary>
