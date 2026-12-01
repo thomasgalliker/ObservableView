@@ -1,3 +1,7 @@
+3.2
+- View and Groups are stable collections which are updated in place (Insert/Move/Remove) instead of being replaced; bound list controls such as CollectionView keep their scroll position.
+- SearchText raises its delayed View/Groups change notifications on the caller's synchronization context (e.g. the UI thread).
+
 3.1
 - Add support for nullable reference types.
 - Build configuration optimizations.

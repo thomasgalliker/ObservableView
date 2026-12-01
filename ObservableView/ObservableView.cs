@@ -1,4 +1,5 @@
-﻿using ObservableView.Searching.Processors;
+﻿using System.Threading.Tasks;
+using ObservableView.Searching.Processors;
 using ObservableView.Utils;
 
 namespace ObservableView
@@ -16,6 +17,11 @@ namespace ObservableView
 
         private readonly List<OrderSpecification<T>> orderSpecifications = new List<OrderSpecification<T>>();
         private readonly TaskDelayer searchTextThrottle = new TaskDelayer();
+        private static readonly IEqualityComparer<T> itemComparer = CollectionSynchronizer.GetItemComparer<T>();
+        private readonly ResettableObservableCollection<T> view = new ResettableObservableCollection<T>();
+        private readonly ResettableObservableCollection<Grouping<T>> groups = new ResettableObservableCollection<Grouping<T>>();
+        private bool viewResetPending;
+        private bool groupsResetPending;
         private ObservableCollection<T> sourceCollection = new ObservableCollection<T>();
 
         private string? searchText;
@@ -115,21 +121,90 @@ namespace ObservableView
             }
         }
 
+        /// <summary>
+        /// Gets the items of <see cref="View"/> grouped by <see cref="GroupKey"/> and <see cref="GroupKeyAlgorithm"/>.
+        /// Empty if either of them is <c>null</c>.
+        /// <para>
+        /// This is always the same collection instance, and so are its groups for as long as their key exists.
+        /// Reading the property brings them up to date in place (with Insert/Move/Remove notifications), so a bound
+        /// list control keeps its scroll position. Filling it while it is empty, or after the order specifications
+        /// changed, raises a single Reset instead, so the list starts at the top. Read it on the UI thread when it is bound.
+        /// </para>
+        /// </summary>
         public IEnumerable<Grouping<T>> Groups
         {
             get
             {
-                if (this.GroupKey == null || this.GroupKeyAlgorithm == null)
+                var viewItems = this.View;
+
+                if (this.GroupKey is not { } groupKeySelector || this.GroupKeyAlgorithm is not { } groupKeyAlgorithm)
                 {
-                    return Enumerable.Empty<Grouping<T>>();
+                    if (this.groups.Count > 0)
+                    {
+                        this.groups.Clear();
+                    }
+
+                    return this.groups;
                 }
 
-                var groupedList = this.View
-                    .GroupBy(item => this.GroupKeyAlgorithm.GetGroupKey(this.GroupKey.Invoke(item)))
-                    .Select(itemGroup => new Grouping<T>(itemGroup.Key, itemGroup));
+                var targetGroups = viewItems
+                    .GroupBy(item => groupKeyAlgorithm.GetGroupKey(groupKeySelector.Invoke(item)))
+                    .ToList();
 
-                return groupedList;
+                this.SyncGroups(targetGroups);
+
+                return this.groups;
             }
+        }
+
+        private void SyncGroups(List<IGrouping<string?, T>> targetGroups)
+        {
+            if (this.groups.Count == 0 || this.groupsResetPending)
+            {
+                this.groups.ResetTo(targetGroups.Select(g => new Grouping<T>(g.Key, g)).ToList());
+                this.groupsResetPending = false;
+                return;
+            }
+
+            var targetKeys = new HashSet<string?>(targetGroups.Select(g => g.Key));
+            for (var i = this.groups.Count - 1; i >= 0; i--)
+            {
+                if (!targetKeys.Contains(this.groups[i].Key))
+                {
+                    this.groups.RemoveAt(i);
+                }
+            }
+
+            for (var i = 0; i < targetGroups.Count; i++)
+            {
+                var targetGroup = targetGroups[i];
+                var existingIndex = this.IndexOfGroup(targetGroup.Key, i);
+                if (existingIndex < 0)
+                {
+                    this.groups.Insert(i, new Grouping<T>(targetGroup.Key, targetGroup));
+                    continue;
+                }
+
+                if (existingIndex != i)
+                {
+                    this.groups.Move(existingIndex, i);
+                }
+
+                CollectionSynchronizer.Sync(this.groups[i], targetGroup.ToList(), itemComparer);
+            }
+        }
+
+        private int IndexOfGroup(string? key, int startIndex)
+        {
+            for (var i = startIndex; i < this.groups.Count; i++)
+            {
+                if (string.Equals(this.groups[i].Key, key, StringComparison.Ordinal))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
 
         /// <summary>
@@ -150,11 +225,13 @@ namespace ObservableView
             {
                 if (this.SetProperty(ref this.searchText, value))
                 {
+                    // The Func<Task> overload continues on the caller's synchronization context (the UI thread when
+                    // set via data binding), so bindings re-read View and Groups - and thereby update them - there.
                     _ = this.searchTextThrottle.RunWithDelay(this.SearchInputDelay, () =>
                     {
-                        // Update properties View and Groups with new SearchText
                         this.OnPropertyChanged(nameof(this.View));
                         this.OnPropertyChanged(nameof(this.Groups));
+                        return Task.CompletedTask;
                     });
                 }
             }
@@ -167,6 +244,7 @@ namespace ObservableView
             {
                 if (this.SetProperty(ref this.searchTextPreprocessor, value))
                 {
+                    this.OnPropertyChanged(nameof(this.View));
                     this.OnPropertyChanged(nameof(this.Groups));
                 }
             }
@@ -383,41 +461,64 @@ namespace ObservableView
             this.Refresh();
         }
 
+        /// <summary>
+        /// Gets the items of <see cref="Source"/> after search, filter and ordering have been applied.
+        /// <para>
+        /// This is always the same collection instance. Reading the property brings it up to date in place
+        /// (with Insert/Move/Remove notifications), so a bound list control keeps its scroll position.
+        /// Filling it while it is empty, or after the order specifications changed, raises a single Reset instead,
+        /// so the list starts at the top.
+        /// Read it on the UI thread when it is bound. Do not modify it; modify <see cref="Source"/> instead.
+        /// </para>
+        /// </summary>
         public ObservableCollection<T> View
         {
             get
             {
-                // View returns the original collection if no filtering, search and ordering is applied.
-                // The order of processing is set up in a way to guarantee maximum performance.
-
-                IEnumerable<T> viewCollection = this.Source;
-                if (viewCollection != null && viewCollection.Any())
+                var items = this.ComputeView();
+                if (this.view.Count == 0 || this.viewResetPending)
                 {
-                    if (!string.IsNullOrEmpty(this.SearchText))
-                    {
-                        var processedSearchText = this.PreprocessSearchText(this.SearchText);
-                        viewCollection = this.PerformSearch(viewCollection, processedSearchText);
-                    }
-
-                    if (this.filterHandler != null)
-                    {
-                        viewCollection = this.GetFilteredCollection(viewCollection);
-                    }
-
-                    if (this.orderSpecifications != null && this.orderSpecifications.Any())
-                    {
-                        viewCollection = PerformOrdering(viewCollection, this.orderSpecifications);
-                    }
+                    this.view.ResetTo(items);
+                    this.viewResetPending = false;
                 }
                 else
                 {
-                    viewCollection = Array.Empty<T>();
+                    CollectionSynchronizer.Sync(this.view, items, itemComparer);
                 }
 
-                // It is important to return the viewCollection in a new ObservableCollection object.
-                // Otherwise, the binding is not refreshed when OnPropertyChanged is called.
-                return new ObservableCollection<T>(viewCollection);
+                return this.view;
             }
+        }
+
+        private List<T> ComputeView()
+        {
+            // The order of processing is set up in a way to guarantee maximum performance.
+
+            IEnumerable<T> viewCollection = this.Source;
+            if (viewCollection != null && viewCollection.Any())
+            {
+                if (!string.IsNullOrEmpty(this.SearchText))
+                {
+                    var processedSearchText = this.PreprocessSearchText(this.SearchText);
+                    viewCollection = this.PerformSearch(viewCollection, processedSearchText);
+                }
+
+                if (this.filterHandler != null)
+                {
+                    viewCollection = this.GetFilteredCollection(viewCollection);
+                }
+
+                if (this.orderSpecifications != null && this.orderSpecifications.Any())
+                {
+                    viewCollection = PerformOrdering(viewCollection, this.orderSpecifications);
+                }
+            }
+            else
+            {
+                viewCollection = Array.Empty<T>();
+            }
+
+            return viewCollection.ToList();
         }
 
         private string? PreprocessSearchText(string? text)
@@ -458,6 +559,7 @@ namespace ObservableView
         void IObservableView.RemoveOrderSpecification(string propertyName)
         {
             this.orderSpecifications.RemoveAll(x => x.PropertyName == propertyName);
+            this.OnOrderSpecificationsChanged();
         }
 
         public void AddOrderSpecification(string propertyName, OrderDirection orderDirection = OrderDirection.Ascending)
@@ -486,6 +588,18 @@ namespace ObservableView
             {
                 this.orderSpecifications.Add(newOrderSpecification);
             }
+
+            this.OnOrderSpecificationsChanged();
+        }
+
+        /// <summary>
+        /// A new sort order rearranges the whole list. View and Groups are then reset once instead of moving
+        /// every item, so a bound list control shows the newly sorted list from the top.
+        /// </summary>
+        private void OnOrderSpecificationsChanged()
+        {
+            this.viewResetPending = true;
+            this.groupsResetPending = true;
         }
 
         /// <inheritdoc />
@@ -504,18 +618,22 @@ namespace ObservableView
         void IObservableView.ClearOrderSpecifications()
         {
             this.orderSpecifications.Clear();
+            this.OnOrderSpecificationsChanged();
         }
 
         /// <inheritdoc />
         public void ClearOrderSpecifications()
         {
             this.orderSpecifications.Clear();
+            this.OnOrderSpecificationsChanged();
 
             this.Refresh();
         }
 
         /// <summary>
-        /// Refreshes the Source, View and Groups property of this instance.
+        /// Raises <see cref="INotifyPropertyChanged.PropertyChanged"/> for <see cref="Source"/>, <see cref="View"/>
+        /// and <see cref="Groups"/>. Bindings then re-read <see cref="View"/> and <see cref="Groups"/>, which updates
+        /// them in place. Call it on the UI thread when they are bound.
         /// </summary>
         public void Refresh()
         {
