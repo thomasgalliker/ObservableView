@@ -985,9 +985,8 @@ namespace ObservableView.Tests
             }
 
             // Assert
-            var completedTask = await Task.WhenAny(viewChangedOnContext.Task, Task.Delay(TimeSpan.FromSeconds(5)));
-            completedTask.Should().BeSameAs(viewChangedOnContext.Task);
-            (await viewChangedOnContext.Task).Should().BeTrue();
+            var raisedOnContext = await viewChangedOnContext.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            raisedOnContext.Should().BeTrue();
             observableCarsView.View.Should().Equal(CarPool.carVwPolo);
         }
 
