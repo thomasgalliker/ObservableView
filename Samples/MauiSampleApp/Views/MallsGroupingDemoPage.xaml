@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:i="clr-namespace:MauiSampleApp.Views.ItemTemplates"
+    xmlns:vm="clr-namespace:MauiSampleApp.ViewModels"
+    x:Class="MauiSampleApp.Views.MallsGroupingDemoPage"
+    Title="Grouping"
+    x:DataType="vm:MallsGroupingDemoViewModel">
+    <Grid RowDefinitions="Auto,*">
+        <Grid
+            Grid.Row="0"
+            ColumnDefinitions="*,Auto">
+            <SearchBar
+                Grid.Column="0"
+                Placeholder="Search title or level"
+                Text="{Binding Malls.SearchText, Mode=TwoWay}" />
+            <Button
+                Grid.Column="1"
+                Margin="0,0,8,0"
+                Command="{Binding ToggleSortOrderCommand}"
+                Text="{Binding SortOrderText}" />
+        </Grid>
+
+        <CollectionView
+            Grid.Row="1"
+            IsGrouped="True"
+            ItemsSource="{Binding Malls.Groups}">
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="{x:Null}">
+                    <Label
+                        Padding="12,6"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray900}}"
+                        FontAttributes="Bold"
+                        Text="{Binding Key}" />
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <i:MallItemTemplate />
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

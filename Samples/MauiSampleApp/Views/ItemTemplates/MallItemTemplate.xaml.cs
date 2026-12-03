@@ -1,6 +1,6 @@
 namespace MauiSampleApp.Views.ItemTemplates
 {
-    public partial class MallItemTemplate : ViewCell
+    public partial class MallItemTemplate : ContentView
     {
         public MallItemTemplate()
         {

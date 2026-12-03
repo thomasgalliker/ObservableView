@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:i="clr-namespace:MauiSampleApp.Views.ItemTemplates"
+    xmlns:p="clr-namespace:Paging.MAUI;assembly=Paging.MAUI"
+    xmlns:vm="clr-namespace:MauiSampleApp.ViewModels"
+    x:Class="MauiSampleApp.Views.MallsPagingDemoPage"
+    Title="Grouping and paging"
+    x:DataType="vm:MallsPagingDemoViewModel">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <Grid
+            Grid.Row="0"
+            ColumnDefinitions="*,Auto">
+            <SearchBar
+                Grid.Column="0"
+                Placeholder="Search title or level"
+                Text="{Binding SearchText, Mode=TwoWay}" />
+            <Button
+                Grid.Column="1"
+                Margin="0,0,8,0"
+                Command="{Binding ToggleSortOrderCommand}"
+                Text="{Binding SortOrderText}" />
+        </Grid>
+
+        <Label
+            Grid.Row="1"
+            Padding="12,8">
+            <Label.FormattedText>
+                <FormattedString>
+                    <Span Text="{Binding Malls.Source.Count}" />
+                    <Span Text=" of " />
+                    <Span Text="{Binding TotalCount}" />
+                    <Span Text=" malls loaded" />
+                </FormattedString>
+            </Label.FormattedText>
+        </Label>
+
+        <CollectionView
+            Grid.Row="2"
+            IsGrouped="True"
+            ItemsSource="{Binding Malls.Groups}">
+            <CollectionView.Behaviors>
+                <p:InfiniteScrollBehavior
+                    x:Name="InfiniteScrollBehavior"
+                    ItemsSource="{Binding Malls.Source}" />
+            </CollectionView.Behaviors>
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="{x:Null}">
+                    <Label
+                        Padding="12,6"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray900}}"
+                        FontAttributes="Bold"
+                        Text="{Binding Key}" />
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <i:MallItemTemplate />
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+            <CollectionView.Footer>
+                <ActivityIndicator
+                    Margin="12"
+                    IsRunning="{Binding IsLoadingMore, Source={x:Reference InfiniteScrollBehavior}}"
+                    IsVisible="{Binding IsLoadingMore, Source={x:Reference InfiniteScrollBehavior}}" />
+            </CollectionView.Footer>
+        </CollectionView>
+    </Grid>
+</ContentPage>

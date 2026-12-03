@@ -1,7 +1,9 @@
 # ObservableView
 [![Version](https://img.shields.io/nuget/v/ObservableView.svg)](https://www.nuget.org/packages/Paging.NET)  [![Downloads](https://img.shields.io/nuget/dt/ObservableView.svg)](https://www.nuget.org/packages/Paging.NET) [![Buy Me a Coffee](https://img.shields.io/badge/support-buy%20me%20a%20coffee-FFDD00)](https://buymeacoffee.com/thomasgalliker)
 
-ObservableView is a simple wrapper for collections which provides an easy-to-use API for searching, filtering, sorting and grouping of collections. This project enhances the well-known ObservableCollection of the .Net Framework with addition, commonly-used features. The goal is to have a Swiss army knife of a collection utility which provides an easy-to-use but very powerful API while preserving maximum platform compatibility.
+ObservableView is a lightweight wrapper for .NET collections that adds robust search, filter, sort, and group functionalities. It extends the familiar ObservableCollection by providing additional features that are commonly required but not available out of the box.
+
+The goal of ObservableView is to offer a clean, powerful, and consistent API for working with collections, while preserving broad compatibility across .NET platforms.
 
 ### Download and Install ObservableView
 This library is available on NuGet: https://www.nuget.org/packages/ObservableView/
@@ -59,6 +61,23 @@ As you can observe in the example above, the XAML view binds to `MallList.View`.
 
 #### Add, remove, update source collection
 If you need to add or remove items of the source collection, you can simply do so by manipulating the MallList.Source property. By doing so, it automatically refreshes all dependent properties (e.g. View).
+
+`View` and `Groups` always return the same collection instances. Items added to or removed from `Source` are inserted into, moved within or removed from them one by one, so a bound list (e.g. a MAUI `CollectionView` with infinite scrolling) keeps its scroll position. A new search text, filter, sort order or grouping, or a call to `Refresh()`, recalculates them on their next read with a single reset. A bound list does not necessarily start at the top after a reset (MAUI's `CollectionView` keeps the first visible item in view, see `ItemsUpdatingScrollMode`), so scroll it to the top yourself if that is wanted (e.g. after a new sort order).
+
+Threading works as with `ObservableCollection<T>`: while `View` or `Groups` is bound, change `Source` and the search, filter, sort and grouping settings on the UI thread.
+
+#### Track item property changes
+If the items in your source collection implement `INotifyPropertyChanged`, ObservableView can notify you whenever a property of one of those items changes, and it automatically refreshes `View`/`Groups` so that sort/filter/search/group results stay up to date:
+```C#
+this.MallsList.ItemPropertyChanged += this.MallsList_ItemPropertyChanged;
+```
+```C#
+private void MallsList_ItemPropertyChanged(object sender, ObservableView.Tracking.ItemPropertyChangedEventArgs<Mall> e)
+{
+	Console.WriteLine($"{e.PropertyName} changed on {e.Item}");
+}
+```
+Subscribing to `ItemPropertyChanged` is opt-in: ObservableView only subscribes to individual items' `PropertyChanged` event while there is at least one subscriber, so there is no performance impact for consumers who do not use this feature. Items that do not implement `INotifyPropertyChanged` are silently ignored.
 
 #### Search
 Two steps are necessary in order to enable the search functionality:

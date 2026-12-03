@@ -257,3 +257,6 @@ paket-files/
 # Firebase config files
 **/GoogleService-Info.plist
 **/google-services.json
+
+# Benchmark Results
+BenchmarkDotNet.Artifacts/
