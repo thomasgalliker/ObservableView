@@ -9,7 +9,7 @@ namespace WpfSampleApp
         public MainWindow()
         {
             this.InitializeComponent();
-            this.DataContext = new MainViewModel(new MallManager());
+            this.DataContext = new MallsViewModel(new MallManager());
         }
     }
 }

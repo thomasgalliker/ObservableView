@@ -1,7 +1,10 @@
-﻿using MauiSampleApp.Views;
+﻿using MauiSampleApp.ViewModels;
+using MauiSampleApp.Views;
 using Microsoft.Extensions.Logging;
 using ObservableViewSample.Service;
 using ObservableViewSample.ViewModel;
+using Superdev.Maui;
+using Superdev.Maui.Navigation;
 
 namespace MauiSampleApp
 {
@@ -12,6 +15,7 @@ namespace MauiSampleApp
             var builder = MauiApp.CreateBuilder();
             builder
                 .UseMauiApp<App>()
+                .UseSuperdevMaui()
                 .ConfigureFonts(fonts =>
                 {
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
@@ -26,8 +30,11 @@ namespace MauiSampleApp
             });
 
             builder.Services.AddSingleton<IMallManager, MallManager>();
-            builder.Services.AddTransient<MainPage>();
-            builder.Services.AddTransient<MainViewModel>();
+
+            builder.Services.RegisterForNavigation<MainPage, MainViewModel>();
+            builder.Services.RegisterForNavigation<MallsDemoPage, MallsViewModel>();
+            builder.Services.RegisterForNavigation<MallsGroupingDemoPage, MallsGroupingDemoViewModel>();
+            builder.Services.RegisterForNavigation<MallsPagingDemoPage, MallsPagingDemoViewModel>();
 
             return builder.Build();
         }

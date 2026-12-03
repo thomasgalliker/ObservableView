@@ -1,3 +1,7 @@
+3.2
+- View and Groups stay the same collections and are updated item by item, so bound lists keep their scroll position.
+- Search, filter, sort and grouping changes recalculate them once; overall much faster with far fewer allocations.
+
 3.1
 - Add support for nullable reference types.
 - Build configuration optimizations.

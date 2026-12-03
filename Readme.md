@@ -62,6 +62,10 @@ As you can observe in the example above, the XAML view binds to `MallList.View`.
 #### Add, remove, update source collection
 If you need to add or remove items of the source collection, you can simply do so by manipulating the MallList.Source property. By doing so, it automatically refreshes all dependent properties (e.g. View).
 
+`View` and `Groups` always return the same collection instances. Items added to or removed from `Source` are inserted into, moved within or removed from them one by one, so a bound list (e.g. a MAUI `CollectionView` with infinite scrolling) keeps its scroll position. A new search text, filter, sort order or grouping, or a call to `Refresh()`, recalculates them on their next read with a single reset. A bound list does not necessarily start at the top after a reset (MAUI's `CollectionView` keeps the first visible item in view, see `ItemsUpdatingScrollMode`), so scroll it to the top yourself if that is wanted (e.g. after a new sort order).
+
+Threading works as with `ObservableCollection<T>`: while `View` or `Groups` is bound, change `Source` and the search, filter, sort and grouping settings on the UI thread.
+
 #### Track item property changes
 If the items in your source collection implement `INotifyPropertyChanged`, ObservableView can notify you whenever a property of one of those items changes, and it automatically refreshes `View`/`Groups` so that sort/filter/search/group results stay up to date:
 ```C#

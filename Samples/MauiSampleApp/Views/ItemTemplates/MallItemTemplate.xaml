@@ -1,17 +1,14 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ViewCell
+<ContentView
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:model="clr-namespace:ObservableViewSample.Model;assembly=ObservableViewSample"
     x:Class="MauiSampleApp.Views.ItemTemplates.MallItemTemplate"
     x:DataType="model:Mall">
     <Grid
-        Padding="4"
+        Padding="12,8"
+        RowDefinitions="Auto,Auto"
         RowSpacing="2">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
         <Label
             Grid.Row="0"
             FontAttributes="Bold"
@@ -20,4 +17,4 @@
             Grid.Row="1"
             Text="{Binding Subtitle}" />
     </Grid>
-</ViewCell>
+</ContentView>

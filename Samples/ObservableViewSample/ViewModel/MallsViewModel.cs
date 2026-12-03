@@ -11,25 +11,27 @@ using ObservableObject = CommunityToolkit.Mvvm.ComponentModel.ObservableObject;
 
 namespace ObservableViewSample.ViewModel
 {
-    public class MainViewModel : ObservableObject
+    public class MallsViewModel : ObservableObject
     {
         private RelayCommand addMallCommand;
         private RelayCommand<Mall> deleteMallCommand;
         private IAsyncRelayCommand refreshCommand;
         private RelayCommand searchBoxClearCommand;
+        private RelayCommand? toggleSortOrderCommand;
+        private OrderDirection titleOrderDirection = OrderDirection.Ascending;
         private string newMallTitle;
         private string newMallSubtitle;
         private int newMallNumberOf = 1;
         private bool isRefreshing;
 
-        public MainViewModel(IMallManager mallManager)
+        public MallsViewModel(IMallManager mallManager)
         {
             var listItems = mallManager.GetMalls();
 
             this.MallsList = new ObservableView<Mall>(listItems);
 
             // Add sort specifications
-            this.MallsList.AddOrderSpecification(x => x.Title, OrderDirection.Ascending);
+            this.MallsList.AddOrderSpecification(x => x.Title, this.titleOrderDirection);
             this.MallsList.AddOrderSpecification(x => x.Subtitle, OrderDirection.Descending);
 
             // Add search specifications
@@ -53,13 +55,27 @@ namespace ObservableViewSample.ViewModel
 
         public ObservableView<Mall> MallsList { get; private set; }
 
+        public string SortOrderText => this.titleOrderDirection == OrderDirection.Ascending ? "A–Z" : "Z–A";
+
+        public RelayCommand ToggleSortOrderCommand =>
+            this.toggleSortOrderCommand ??= new RelayCommand(() =>
+            {
+                this.titleOrderDirection = this.titleOrderDirection == OrderDirection.Ascending
+                    ? OrderDirection.Descending
+                    : OrderDirection.Ascending;
+
+                // Replaces the existing order specification for Title, keeping its position.
+                this.MallsList.AddOrderSpecification(x => x.Title, this.titleOrderDirection);
+                this.OnPropertyChanged(nameof(this.SortOrderText));
+            });
+
         public RelayCommand AddMallCommand =>
             this.addMallCommand ??= new RelayCommand(() =>
             {
                 // Add new item to ObservableView
                 for (var i = 0; i < this.NewMallNumberOf; i++)
                 {
-                    this.MallsList.Source.Add(new Mall(this.NewMallTitle + (i > 0 ? "_" + i : ""), this.NewMallSubtitle));
+                    this.MallsList.Source.Add(new Mall(this.NewMallTitle + (i > 0 ? "_" + i : ""), this.NewMallSubtitle, string.Empty));
                 }
 
                 // Reset the text input
